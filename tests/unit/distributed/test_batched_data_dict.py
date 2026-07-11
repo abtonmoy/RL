@@ -231,7 +231,7 @@ def test_shard_by_batch_size_dynamic():
     )
     # Expected Output: 3 microbatches per shard, of sizes 2, 1, 1
     for shard in shards:
-        shard.micro_batch_indices == [[[0, 2], [2, 3], [3, 4]]]
+        assert shard.micro_batch_indices == [[[0, 2], [2, 3], [3, 4]]]
 
     # test creating dynamic micro_batch iterators
     for shard in shards:
@@ -241,6 +241,27 @@ def test_shard_by_batch_size_dynamic():
             batch_size, seqlen = mb["data"].shape
             assert seqlen % 4 == 0
             assert seqlen <= 32
+
+
+def test_size_empty_batch_returns_zero():
+    """Test that size on an empty BatchedDataDict returns 0 instead of raising."""
+    assert BatchedDataDict().size == 0
+    assert BatchedDataDict({}).size == 0
+
+
+def test_chunk_accepts_all_valid_ranks():
+    """Test that chunk works for every rank < chunks, even when B // chunks <= rank."""
+    batch = BatchedDataDict({"data": torch.arange(4)})
+    for rank in range(4):
+        chunked = batch.chunk(rank=rank, chunks=4)
+        assert torch.equal(chunked["data"], torch.tensor([rank]))
+
+
+def test_chunk_rejects_out_of_bounds_rank():
+    """Test that chunk raises for rank >= chunks."""
+    batch = BatchedDataDict({"data": torch.arange(4)})
+    with pytest.raises(AssertionError, match="index OOB"):
+        batch.chunk(rank=4, chunks=4)
 
 
 def test_sequence_packing_basic():

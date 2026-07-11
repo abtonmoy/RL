@@ -239,8 +239,8 @@ class BatchedDataDict(UserDict, Generic[DictT]):
         assert B % chunks == 0, (
             f"batch size ({B}) is not a multiple of chunks ({chunks})"
         )
-        assert B // chunks > rank, (
-            f"index OOB: not enough splits for this rank. rollout_batch_size: {B}, chunks ({chunks}), rank_idx ({rank})"
+        assert rank < chunks, (
+            f"index OOB: rank ({rank}) must be less than chunks ({chunks}). rollout_batch_size: {B}"
         )
 
         indices = torch.arange(B).tensor_split(chunks)[rank]
@@ -837,11 +837,11 @@ class BatchedDataDict(UserDict, Generic[DictT]):
     @property
     def size(self) -> int:
         """Get the batch size of the batch."""
+        if not self.data:
+            return 0
         # Get the first key and use its size as the batch size
         # This assumes all keys have the same batch size
         key = next(iter(self.data))
-        if not self.data:
-            return 0
         if not torch.is_tensor(self.data[key]):
             return len(self.data[key])
         return self.data[key].shape[0]  # type: ignore # it's a tensor here
